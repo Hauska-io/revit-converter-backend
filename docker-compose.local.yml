@@ -1,0 +1,70 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        - NODE_ENV=development
+    ports:
+      - '3000:3000'
+    environment:
+      - POSTGRES_HOST=timescaledb
+      - POSTGRES_PORT=5432
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_DB=hauska
+    volumes:
+      - ./src:/app/src
+      - ./package.json:/app/package.json
+      - ./tsconfig.json:/app/tsconfig.json
+    depends_on:
+      timescaledb:
+        condition: service_healthy
+    networks:
+      - hauska-network
+        # —— Uncomment to simulate server hardware ——
+    # cpus: 0.5 # 0.5 vCPU
+    # mem_limit: 1024m # 1 GB de RAM
+    # memswap_limit: 1024m # sin swap extra
+    develop:
+      watch:
+        - action: sync
+          path: ./src
+          target: /app/src
+          ignore:
+            - node_modules/
+            - dist/
+            - build/
+        - action: rebuild
+          path: package.json
+        - action: sync+restart
+          path: ./src/database.module.ts
+          target: /app/src/database.module.ts
+
+  timescaledb:
+    image: timescale/timescaledb:latest-pg17
+    ports:
+      - '5432:5432'
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_DB=hauska
+    volumes:
+      - timescaledb-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres']
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - hauska-network
+
+volumes:
+  timescaledb-data:
+    name: hauska-timescaledb-data
+  dist:
+    name: hauska-dist
+
+networks:
+  hauska-network:
+    name: hauska-network
