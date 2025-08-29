@@ -4,6 +4,8 @@ import { ApiQuery, ApiTags, ApiOperation, ApiBody, ApiParam } from '@nestjs/swag
 import { SensorQueryDto } from '@context/sensor/infrastructure/http/dto/sensor-query.dto';
 import { UpdateSensorLocationUseCase } from '@context/sensor/application/use-cases/update-sensor-location.use-case';
 import { UpdateSensorLocationHttpDto } from '../dto/update-sensor-location-http.dto';
+import { UpdateSensorNameUseCase } from '@context/sensor/application/use-cases/update-sensor-name.use-case';
+import { UpdateSensorNameHttpDto } from '../dto/update-sensor-name-http.dto';
 
 @ApiTags('Sensor')
 @Controller('sensors')
@@ -11,6 +13,7 @@ export class SensorController {
   constructor(
     private readonly getProjectData: GetProjectDataUseCase,
     private readonly updateSensorLocation: UpdateSensorLocationUseCase,
+    private readonly updateSensorName: UpdateSensorNameUseCase,
   ) {}
 
   @Get('/:projectId/data')
@@ -51,5 +54,22 @@ export class SensorController {
   async patch(@Param('sensorId') sensorId: string, @Body() body: UpdateSensorLocationHttpDto) {
     const { isIndoor } = body;
     return await this.updateSensorLocation.execute(sensorId, isIndoor);
+  }
+
+  @Patch('/:sensorId/name')
+  @ApiOperation({ summary: 'Update sensor location name' })
+  @ApiParam({
+    name: 'sensorId',
+    required: true,
+    description: 'Sensor ID',
+    type: String,
+  })
+  @ApiBody({ type: UpdateSensorNameHttpDto })
+  async patchName(
+    @Param('sensorId') sensorId: string,
+    @Body() body: UpdateSensorNameHttpDto
+  ) {
+    const { locationName } = body;
+    return await this.updateSensorName.execute(sensorId,locationName);
   }
 }

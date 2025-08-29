@@ -26,10 +26,18 @@ export class PostgresProjectRepository implements DomainProjectRepository {
     path.join(process.cwd(), 'data', 'GARG_EMY.csv'),
     path.join(process.cwd(), 'data', 'KZNA_EMY.csv'),
     path.join(process.cwd(), 'data', 'OFFC_EMY.csv'),
-    path.join(process.cwd(), 'data', 'YARD_EMY.csv'),
+    path.join(process.cwd(), 'data', 'YPN_EMY.csv'),
     path.join(process.cwd(), 'data', 'YPN2_EMY.csv'),
     path.join(process.cwd(), 'data', 'YPN3_EMY.csv'),
-    path.join(process.cwd(), 'data', 'YPN_EMY.csv'),
+    path.join(process.cwd(), 'data', 'STUDY_EMY.csv'),
+    path.join(process.cwd(), 'data', 'KZNA2_EMY.csv'),
+    path.join(process.cwd(), 'data', 'ATTC_EMY.csv'),
+    path.join(process.cwd(), 'data', 'BASE_EMY.csv'),
+    path.join(process.cwd(), 'data', 'KITC_EMY.csv'),
+    path.join(process.cwd(), 'data', 'YARD_EMY.csv'),
+    path.join(process.cwd(), 'data', 'YARD2_EMY.csv'),
+    path.join(process.cwd(), 'data', 'YARD3_EMY.csv'),
+    path.join(process.cwd(), 'data', 'YARD4_EMY.csv'),
   ];
 
   constructor(

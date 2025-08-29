@@ -196,4 +196,29 @@ export class PostgresSensorRepository implements RealSensorRepository {
 
     return sensor;
   }
+
+  async setSensorLocationName(sensorId: string, name: string): Promise<Sensor> {
+    const sensorEntity = await this.sensorRepository.findOneBy({ id: sensorId });
+
+    if (!sensorEntity) {
+      throw new NotFoundException(`Sensor with ID ${sensorId} not found.`);
+    }
+
+    const sensor = new Sensor(
+      sensorEntity.id,
+      JSON.stringify(sensorEntity.metaData),
+      sensorEntity.project_id,
+      sensorEntity.magnitude,
+      sensorEntity.location,
+      sensorEntity.unitsMeasurements,
+      sensorEntity.isIndoor,
+    );
+
+    sensor.setLocationName(name);
+
+    sensorEntity.location = sensor.location;
+    await this.sensorRepository.save(sensorEntity);
+
+    return sensor;
+  }
 }
