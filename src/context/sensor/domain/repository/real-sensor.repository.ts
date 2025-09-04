@@ -17,4 +17,5 @@ export interface RealSensorRepository {
    * @returns {Promise<void>}
    */
   setSensorLocation(sensorId: string, isIndoor: boolean): Promise<Sensor>;
+  setSensorLocationName(sensorId: string, locationName: string): Promise<Sensor>;
 }

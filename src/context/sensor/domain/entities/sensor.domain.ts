@@ -16,4 +16,8 @@ export class Sensor {
   setIsIndoor(isIndoor: boolean): void {
     this.isIndoor = isIndoor;
   }
+
+  setLocationName(locationName: string): void {
+    this.location.name = locationName;
+  }
 }

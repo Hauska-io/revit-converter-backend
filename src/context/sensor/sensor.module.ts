@@ -11,6 +11,7 @@ import { POSTGRES_SENSOR_REPOSITORY } from './domain/repository/real-sensor.repo
 import { MeasurementsEntity } from '@context/measurements/infrastructure/persistence/measurements.entity';
 import { ValidationModule } from '@context/common/validators/validation.module';
 import { UpdateSensorLocationUseCase } from './application/use-cases/update-sensor-location.use-case';
+import { UpdateSensorNameUseCase } from './application/use-cases/update-sensor-name.use-case';
 
 @Module({
   imports: [TypeOrmModule.forFeature([SensorEntity, MeasurementsEntity]), ValidationModule],
@@ -19,6 +20,7 @@ import { UpdateSensorLocationUseCase } from './application/use-cases/update-sens
     GetProjectDataUseCase,
     CreateSensorUseCase,
     UpdateSensorLocationUseCase,
+    UpdateSensorNameUseCase,
     {
       provide: SENSOR_REPOSITORY,
       useClass: InJsonSensorRepository,
