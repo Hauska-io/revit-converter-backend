@@ -8,7 +8,7 @@ import { DataProviderModule } from '@context/data-provider/data-provider.module'
 import { EtlModule } from '@context/etl/etl.module';
 import { MaterialModule } from '@context/material/material.module';
 import { SimulationsModule } from '@context/simulations/simulations.module';
-import { SimpleStorageServiceModule } from '@context/s3/simple-storage-service.module';
+// import { SimpleStorageServiceModule } from '@context/s3/simple-storage-service.module';
 
 @Module({
   imports: [
@@ -23,7 +23,7 @@ import { SimpleStorageServiceModule } from '@context/s3/simple-storage-service.m
     EtlModule,
     MaterialModule,
     SimulationsModule,
-    SimpleStorageServiceModule,
+    // SimpleStorageServiceModule, // Temporarily disabled - AWS not configured
   ],
 })
 export class AppModule {}
