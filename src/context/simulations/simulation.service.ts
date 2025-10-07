@@ -843,7 +843,7 @@ ORDER BY iss.sensor_id, m.timestamp;
         continue;
       }
 
-      const rollups = calculateSpaceRollups(pmvValues, ppdValues, comfortBands);
+      const rollups = calculateSpaceRollups(pmvValues, ppdValues);
 
       results.push({
         sensorId: sensorId,
