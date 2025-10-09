@@ -26,11 +26,11 @@ export class ThermalComfortResultEntity {
   @Column({ type: 'uuid', name: 'run_id' })
   runId: string;
 
-  @Column({ type: 'timestamptz', name: 'period_start' })
-  periodStart: Date;
+  @Column({ type: 'timestamptz', name: 'start_date' })
+  startDate: Date;
 
-  @Column({ type: 'timestamptz', name: 'period_end' })
-  periodEnd: Date;
+  @Column({ type: 'timestamptz', name: 'end_date' })
+  endDate: Date;
 
   @Column({ type: 'float', name: 'air_speed_ms' })
   airSpeedMs: number;
