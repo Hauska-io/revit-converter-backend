@@ -1,9 +1,17 @@
 /* eslint-disable @typescript-eslint/no-unsafe-assignment */
 import { SimulationResultEntity } from '@entities/simulation-results.entity';
+import { ThermalComfortResultEntity } from '@entities/thermal-comfort-result.entity';
 import { Injectable, UnprocessableEntityException } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
+import {
+  calculatePMV,
+  calculatePPD,
+  classifyComfortBand,
+  calculateSpaceRollups,
+} from './utils/pmv-calculator.util';
+import { v4 as uuidv4 } from 'uuid';
 
 @Injectable()
 export class SimulationService {
@@ -12,6 +20,8 @@ export class SimulationService {
     private dataSource: DataSource,
     @InjectRepository(SimulationResultEntity)
     private readonly simResultRepo: Repository<SimulationResultEntity>,
+    @InjectRepository(ThermalComfortResultEntity)
+    private readonly thermalComfortRepo: Repository<ThermalComfortResultEntity>,
   ) {}
 
   async runAndPersistSurfaceCondensationMetrics(
@@ -566,63 +576,283 @@ WITH
     await this.dataSource.query(sql, [parentProjectId]);
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   async getSimulationResultsByProject(projectId: string): Promise<any> {
-    const rows = await this.simResultRepo.find({
+    const condensationRows = await this.simResultRepo.find({
       where: { projectId },
       order: { elementId: 'ASC' },
     });
 
-    if (!rows.length) {
+    const thermalComfortRows = await this.thermalComfortRepo.find({
+      where: { projectId },
+      order: { sensorId: 'ASC' },
+    });
+
+    // Return empty object only if no results exist
+    if (condensationRows.length === 0 && thermalComfortRows.length === 0) {
       return { data: [] };
     }
 
-    const executionsMap = new Map<string, SimulationResultEntity[]>();
+    const data: any[] = [];
 
-    for (const row of rows) {
-      const key = `${row.startDate?.toISOString()}_${row.endDate?.toISOString()}_${row.phiSiCr}_${row.rSeInput}_${row.rSiInput}`;
-      if (!executionsMap.has(key)) {
-        executionsMap.set(key, []);
+    if (condensationRows.length > 0) {
+      const executionsMap = new Map<string, SimulationResultEntity[]>();
+
+      for (const row of condensationRows) {
+        const key = `${row.startDate?.toISOString()}_${row.endDate?.toISOString()}_${row.phiSiCr}_${row.rSeInput}_${row.rSiInput}`;
+        if (!executionsMap.has(key)) {
+          executionsMap.set(key, []);
+        }
+        executionsMap.get(key)!.push(row);
       }
-      executionsMap.get(key)!.push(row);
+
+      for (const executionRows of executionsMap.values()) {
+        const head = executionRows[0];
+        data.push({
+          simulationType: head.simulationType ?? 'condensation-risk',
+          timestamp: head.created_at,
+          parameters: {
+            startDate: head.startDate ? head.startDate.toISOString() : null,
+            endDate: head.endDate ? head.endDate.toISOString() : null,
+            phiSiCr: head.phiSiCr ?? null,
+            rSe: head.rSeInput ?? (head.rSe ? Number(head.rSe) : null),
+            rSi: head.rSiInput ?? (head.rSi ? Number(head.rSi) : null),
+          },
+          results: executionRows.map((r) => ({
+            id: r.id,
+            elementId: r.elementId,
+            thetaI: r.thetaI,
+            phiI: r.phiI,
+            thetaE: r.thetaE,
+            pSatI: r.pSatI,
+            pI: r.pI,
+            pSatSi: r.pSatSi,
+            thetaSiMin: r.thetaSiMin,
+            sumRLayers: r.sumRLayers,
+            rSe: r.rSe,
+            rSi: r.rSi,
+            uValue: r.uValue,
+            classification: r.classification,
+            safetyMargin: r.safetyMargin,
+            temperatureFactor: r.temperatureFactor,
+            uniqueId: r.uniqueId,
+            modelId: r.modelId,
+          })),
+        });
+      }
     }
 
-    const data = Array.from(executionsMap.values()).map((executionRows) => {
-      const head = executionRows[0];
+    if (thermalComfortRows.length > 0) {
+      const executionsMap = new Map<string, ThermalComfortResultEntity[]>();
 
-      return {
-        simulationType: head.simulationType ?? 'condensation-risk',
-        timestamp: head.created_at,
-        parameters: {
-          startDate: head.startDate ? head.startDate.toISOString() : null,
-          endDate: head.endDate ? head.endDate.toISOString() : null,
-          phiSiCr: head.phiSiCr ?? null,
-          rSe: head.rSeInput ?? (head.rSe ? Number(head.rSe) : null),
-          rSi: head.rSiInput ?? (head.rSi ? Number(head.rSi) : null),
-        },
-        results: executionRows.map((r) => ({
-          id: r.id,
-          elementId: r.elementId,
-          thetaI: r.thetaI,
-          phiI: r.phiI,
-          thetaE: r.thetaE,
-          pSatI: r.pSatI,
-          pI: r.pI,
-          pSatSi: r.pSatSi,
-          thetaSiMin: r.thetaSiMin,
-          sumRLayers: r.sumRLayers,
-          rSe: r.rSe,
-          rSi: r.rSi,
-          uValue: r.uValue,
-          classification: r.classification,
-          safetyMargin: r.safetyMargin,
-          temperatureFactor: r.temperatureFactor,
-          uniqueId: r.uniqueId,
-          modelId: r.modelId,
-        })),
-      };
-    });
+      for (const row of thermalComfortRows) {
+        const key = row.runId;
+        if (!executionsMap.has(key)) {
+          executionsMap.set(key, []);
+        }
+        executionsMap.get(key)!.push(row);
+      }
 
+      for (const executionRows of executionsMap.values()) {
+        const head = executionRows[0];
+        data.push({
+          simulationType: head.simulationType ?? 'thermal-comfort',
+          timestamp: head.created_at,
+          runId: head.runId,
+          parameters: {
+            startDate: head.startDate ? head.startDate.toISOString() : null,
+            endDate: head.endDate ? head.endDate.toISOString() : null,
+            clothing: head.clo,
+            metabolicRate: head.met,
+            airSpeed: head.airSpeedMs,
+          },
+          results: executionRows.map((r) => ({
+            id: r.id,
+            sensorId: r.sensorId,
+            spaceName: r.spaceName,
+            meanPmv: r.meanPmv,
+            acceptablePercentage: r.acceptablePercentage,
+            topDriver: r.topDriver,
+            sampleCount: r.sampleCount,
+            neutralRhCount: r.neutralRhSamples,
+          })),
+        });
+      }
+    }
+
+    // Return plain array when data exists (maintains existing contract)
     return data;
+  }
+
+  async runAndPersistThermalComfortMetrics(
+    startDate: string,
+    endDate: string,
+    clothing: number,
+    metabolicRate: number,
+    projectId: string,
+  ): Promise<any[]> {
+    const rows = await this.getThermalComfortMetrics(
+      startDate,
+      endDate,
+      clothing,
+      metabolicRate,
+      projectId,
+    );
+
+    const runId = uuidv4();
+
+    const payload: QueryDeepPartialEntity<ThermalComfortResultEntity>[] = rows.map((r: any) => ({
+      sensorId: String(r.sensorId),
+      spaceName: String(r.spaceName),
+      projectId: String(projectId),
+      simulationType: 'thermal-comfort',
+      runId: runId,
+      startDate: new Date(startDate),
+      endDate: new Date(endDate),
+      airSpeedMs: 0.1,
+      clo: clothing,
+      met: metabolicRate,
+      meanPmv: r.meanPmv,
+      acceptablePercentage: r.acceptablePercentage,
+      topDriver: r.topDriver,
+      sampleCount: r.sampleCount,
+      neutralRhSamples: r.neutralRhCount,
+    }));
+
+    if (payload.length) {
+      await this.thermalComfortRepo.insert(payload);
+    }
+
+    return rows;
+  }
+
+  async getThermalComfortMetrics(
+    startDate: string,
+    endDate: string,
+    clothing: number,
+    metabolicRate: number,
+    projectId: string,
+  ): Promise<any> {
+    const sql = `
+WITH
+  params AS (
+    SELECT
+      $1::date AS start_date,
+      $2::date AS end_date,
+      $3::text AS project_id
+  ),
+
+  indoor_sensors AS (
+    SELECT
+      s.id AS sensor_id,
+      s.location->>'name' AS space_name
+    FROM projects.sensors s
+    JOIN params p
+      ON s.project_id::text = p.project_id
+    WHERE s."isIndoor" = TRUE
+  )
+
+SELECT
+  iss.sensor_id,
+  iss.space_name,
+  m.timestamp,
+  MAX(CASE WHEN sm.metric = 'temperature' THEN sm.value END) AS t_air_c,
+  MAX(CASE WHEN sm.metric = 'humidity' THEN sm.value END) AS rh_pct
+FROM telemetry.measurements m
+JOIN telemetry.sensors_measurements sm
+  ON sm.measurement_id = m.id
+JOIN indoor_sensors iss
+  ON iss.sensor_id = m.sensor_id
+JOIN params p
+  ON m.timestamp >= p.start_date
+ AND m.timestamp < p.end_date
+WHERE sm.metric IN ('temperature', 'humidity')
+GROUP BY iss.sensor_id, iss.space_name, m.timestamp
+ORDER BY iss.sensor_id, m.timestamp;
+`;
+
+    const measurements = await this.dataSource.query(sql, [
+      startDate,
+      endDate,
+      projectId,
+    ]);
+
+    const sensorGroups = new Map<string, any[]>();
+    for (const row of measurements) {
+      const key = row.sensor_id;
+      if (!sensorGroups.has(key)) {
+        sensorGroups.set(key, []);
+      }
+      sensorGroups.get(key)!.push(row);
+    }
+
+    const results = [];
+    for (const [sensorId, sensorMeasurements] of sensorGroups.entries()) {
+      const pmvValues: number[] = [];
+      const ppdValues: number[] = [];
+      const comfortBands: any[] = [];
+      let neutralRhCount = 0;
+      let validSampleCount = 0;
+
+      for (const row of sensorMeasurements) {
+        // 1. Check raw temperature value before casting - skip if null/undefined
+        if (row.t_air_c === null || row.t_air_c === undefined) {
+          continue;
+        }
+        const tAir = Number(row.t_air_c);
+
+        // Guard against NaN/±Infinity after casting
+        if (!Number.isFinite(tAir)) {
+          continue;
+        }
+
+        // 2. Check raw humidity value before casting - use 50% neutral RH if missing
+        let rh: number;
+        if (row.rh_pct === null || row.rh_pct === undefined) {
+          rh = 50.0;
+          neutralRhCount++;
+        } else {
+          rh = Number(row.rh_pct);
+
+          // If cast yields NaN/±Infinity, fall back to neutral 50%
+          if (!Number.isFinite(rh)) {
+            rh = 50.0;
+            neutralRhCount++;
+          }
+        }
+
+        const pmv = calculatePMV({
+          tAir: tAir,
+          rh: rh,
+          airSpeed: 0.1,
+          mrt: tAir,
+          clothing,
+          metabolicRate,
+        });
+
+        const ppd = calculatePPD(pmv);
+        const comfortBand = classifyComfortBand(pmv);
+
+        pmvValues.push(pmv);
+        ppdValues.push(ppd);
+        comfortBands.push(comfortBand);
+        validSampleCount++;
+      }
+
+      // Skip sensors with no valid samples
+      if (validSampleCount === 0) {
+        continue;
+      }
+
+      const rollups = calculateSpaceRollups(pmvValues, ppdValues);
+
+      results.push({
+        sensorId: sensorId,
+        spaceName: sensorMeasurements[0].space_name,
+        neutralRhCount: neutralRhCount,
+        ...rollups,
+      });
+    }
+
+    return results;
   }
 }

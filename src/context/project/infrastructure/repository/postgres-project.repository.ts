@@ -12,6 +12,7 @@ import {
 } from '@context/sensor/domain/repository/real-sensor.repository';
 import { AirSensorUnit } from '@context/sensor/domain/enum/sensor.enum';
 import * as path from 'path';
+import * as fs from 'fs';
 import { RunEtlInBackgroundUseCase } from '@context/etl/application/provider-a/run-etl-in-background.use-case';
 import { DataProviderEntity } from '@context/data-provider/infrastructure/persistence/data-providers.entity';
 import { EtlStatusService } from '@context/etl/etl-status.service';
@@ -21,24 +22,7 @@ import { EtlInlineService } from './etl-inline.service';
 @Injectable()
 export class PostgresProjectRepository implements DomainProjectRepository {
   private readonly logger = new Logger(PostgresProjectRepository.name);
-  private readonly csvPaths: string[] = [
-    path.join(process.cwd(), 'data', 'bath_EMY.csv'),
-    path.join(process.cwd(), 'data', 'GARG_EMY.csv'),
-    path.join(process.cwd(), 'data', 'KZNA_EMY.csv'),
-    path.join(process.cwd(), 'data', 'OFFC_EMY.csv'),
-    path.join(process.cwd(), 'data', 'YPN_EMY.csv'),
-    path.join(process.cwd(), 'data', 'YPN2_EMY.csv'),
-    path.join(process.cwd(), 'data', 'YPN3_EMY.csv'),
-    path.join(process.cwd(), 'data', 'STUDY_EMY.csv'),
-    path.join(process.cwd(), 'data', 'KZNA2_EMY.csv'),
-    path.join(process.cwd(), 'data', 'ATTC_EMY.csv'),
-    path.join(process.cwd(), 'data', 'BASE_EMY.csv'),
-    path.join(process.cwd(), 'data', 'KITC_EMY.csv'),
-    path.join(process.cwd(), 'data', 'YARD_EMY.csv'),
-    path.join(process.cwd(), 'data', 'YARD2_EMY.csv'),
-    path.join(process.cwd(), 'data', 'YARD3_EMY.csv'),
-    path.join(process.cwd(), 'data', 'YARD4_EMY.csv'),
-  ];
+  private readonly csvPaths: string[] = this.loadCsvPaths();
 
   constructor(
     @InjectRepository(Project)
@@ -50,6 +34,24 @@ export class PostgresProjectRepository implements DomainProjectRepository {
     private readonly etlCounter: EtlInMemoryCounterService,
     private readonly etlInline: EtlInlineService,
   ) {}
+
+  private loadCsvPaths(): string[] {
+    const dataDir = path.join(process.cwd(), 'data');
+
+    if (!fs.existsSync(dataDir)) {
+      this.logger.warn(`Data directory not found: ${dataDir}`);
+      return [];
+    }
+
+    const files = fs.readdirSync(dataDir);
+    const csvFiles = files
+      .filter((file) => file.endsWith('.csv'))
+      .map((file) => path.join(dataDir, file))
+      .sort();
+
+    this.logger.log(`Loaded ${csvFiles.length} CSV files from ${dataDir}`);
+    return csvFiles;
+  }
 
   async createProject(
     dataProviderProjectId: string,
